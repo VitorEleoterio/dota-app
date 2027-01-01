@@ -102,11 +102,13 @@
 
 
 
-        <de.hdodenhof.circleimageview.CircleImageView
+        <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/hero_image"
             android:layout_width="60dp"
             android:layout_height="60dp"
             android:src="@drawable/anti_mage_icon"
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.App.Circle"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
             android:layout_marginTop="30dp"
@@ -142,7 +144,7 @@
                 android:textSize="20dp"
                 />
 
-            <de.hdodenhof.circleimageview.CircleImageView
+            <com.google.android.material.imageview.ShapeableImageView
                 android:layout_width="300dp"
                 android:layout_height="300dp"
                 app:layout_constraintStart_toEndOf="parent"
@@ -151,6 +153,7 @@
                 app:layout_constraintBottom_toBottomOf="parent"
                 android:src="@drawable/circle_image"
                 android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.App.Circle"
                 />
 
         <TextView
