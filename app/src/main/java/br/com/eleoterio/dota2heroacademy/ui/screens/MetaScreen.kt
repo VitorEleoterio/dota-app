@@ -68,22 +68,22 @@ fun MetaScreen(
     onNavigateTab: (Int) -> Unit = {},
     heroes: List<HeroProfile> = emptyList()
 ) {
-    var selectedChip by rememberSaveable { mutableStateOf("Pick + ban") }
-    val chips = listOf("Pick + ban", "Mais picks", "Mais bans")
+    var selectedChip by rememberSaveable { mutableStateOf("Escolhas + banimentos") }
+    val chips = listOf("Escolhas + banimentos", "Mais escolhidos", "Mais banidos")
 
     val rankedHeroes = remember(heroes, selectedChip) {
         if (heroes.isEmpty()) {
             val samples = listOf("Invoker", "Axe", "Pudge", "Lina", "Crystal Maiden").map { SampleHeroes.byName(it) }
             when (selectedChip) {
-                "Mais picks" -> samples.sortedByDescending(HeroData::picksCount)
-                "Mais bans" -> samples.sortedByDescending(HeroData::bansCount)
+                "Mais escolhidos" -> samples.sortedByDescending(HeroData::picksCount)
+                "Mais banidos" -> samples.sortedByDescending(HeroData::bansCount)
                 else -> samples.sortedByDescending { it.picksCount + it.bansCount }
             }
         } else {
             heroes.sortedByDescending {
                 when (selectedChip) {
-                    "Mais picks" -> it.professionalPicks
-                    "Mais bans" -> it.professionalBans
+                    "Mais escolhidos" -> it.professionalPicks
+                    "Mais banidos" -> it.professionalBans
                     else -> it.professionalPicks + it.professionalBans
                 }
             }
@@ -197,7 +197,7 @@ fun MetaScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // Gráfico agrupado Picks x Bans
+                    // Gráfico agrupado de escolhas e banimentos
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -208,7 +208,7 @@ fun MetaScreen(
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Picks x Bans",
+                                "Escolhas x banimentos",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = DotaTextPrimary,
                                 modifier = Modifier.weight(1f)
@@ -216,11 +216,11 @@ fun MetaScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(8.dp).clip(CircleShape).background(DotaCrimson))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Picks", fontSize = 11.sp, color = DotaTextSecondary)
+                                Text("Escolhas", fontSize = 11.sp, color = DotaTextSecondary)
                                 Spacer(Modifier.width(12.dp))
                                 Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF7B808E)))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Bans", fontSize = 11.sp, color = DotaTextSecondary)
+                                Text("Banimentos", fontSize = 11.sp, color = DotaTextSecondary)
                             }
                         }
 
@@ -373,10 +373,10 @@ private fun MetaProRow(
             )
         }
         Column(modifier = Modifier.width(116.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            MetricBarRow("PICK", pickScale, DotaCrimson, hero.picksCount.toString())
-            MetricBarRow("BAN", banScale, Color(0xFF7D8291), hero.bansCount.toString())
+            MetricBarRow("ESC.", pickScale, DotaCrimson, hero.picksCount.toString())
+            MetricBarRow("BAN.", banScale, Color(0xFF7D8291), hero.bansCount.toString())
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("WR PUB", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = DotaTextSecondary, modifier = Modifier.width(36.dp))
+                Text("TV PÚB.", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = DotaTextSecondary, modifier = Modifier.width(36.dp))
                 Spacer(Modifier.weight(1f))
                 Text(
                     "▲ ${String.format("%.1f", hero.winRateValue * 100).replace('.', ',')}%",

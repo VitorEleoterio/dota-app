@@ -14,6 +14,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.getValue
@@ -98,6 +101,26 @@ class MainActivity : ComponentActivity() {
                 } else {
                     AnimatedContent(
                         targetState = route,
+                        modifier = androidx.compose.ui.Modifier.pointerInput(route) {
+                            val currentTab = route.mainTabIndex()
+                            if (currentTab != null) {
+                                var horizontalDrag = 0f
+                                detectHorizontalDragGestures(
+                                    onHorizontalDrag = { change, dragAmount ->
+                                        horizontalDrag += dragAmount
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        if (abs(horizontalDrag) > 80f) {
+                                            val nextTab = (currentTab + if (horizontalDrag < 0f) 1 else -1)
+                                                .coerceIn(0, 3)
+                                            if (nextTab != currentTab) navigateTab(nextTab)
+                                        }
+                                    },
+                                    onDragCancel = { horizontalDrag = 0f }
+                                )
+                            }
+                        },
                         transitionSpec = {
                             val duration = if (dotaState.userProfile.reducedMotion) 0 else 240
                             (fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { it / 18 }) togetherWith
@@ -183,7 +206,10 @@ class MainActivity : ComponentActivity() {
                                     matchups = dotaState.matchups,
                                     onRefreshMatchups = dotaViewModel::refreshMatchups,
                                     initialDraft = draftToLoad,
+                                    currentDraft = dotaState.userProfile.currentDraft,
+                                    canPersistDraft = dotaState.isUserProfileLoaded,
                                     onDraftLoaded = { draftToLoad = null },
+                                    onDraftChanged = dotaViewModel::saveCurrentDraft,
                                     onSaveDraft = dotaViewModel::saveTeamDraft,
                                     onLoadLocalizedHero = dotaViewModel::loadLocalizedHero
                                 )
@@ -193,8 +219,18 @@ class MainActivity : ComponentActivity() {
                                     onNavigateTab = navigateTab,
                                     teamAIds = current.teamAIds,
                                     teamBIds = current.teamBIds,
+                                    currentDraft = dotaState.userProfile.currentDraft,
+                                    onDraftChanged = { updated ->
+                                        val active = dotaState.userProfile.currentDraft
+                                        if (active?.teamA?.mapNotNull { it.heroId } == current.teamAIds &&
+                                            active.teamB.mapNotNull { it.heroId } == current.teamBIds
+                                        ) {
+                                            dotaViewModel.saveCurrentDraft(updated)
+                                        }
+                                    },
                                     heroes = dotaState.snapshot.heroes,
-                                    matchups = dotaState.matchups
+                                    matchups = dotaState.matchups,
+                                    items = dotaState.snapshot.items
                                 )
                                 AppRoute.Profile -> ProfileScreen(
                                     profile = dotaState.userProfile,
@@ -235,4 +271,12 @@ private fun AppRoute.saveableKey(): String = when (this) {
     AppRoute.Builder -> "builder"
     AppRoute.Profile -> "profile"
     is AppRoute.Analysis -> "analysis:${teamAIds.joinToString("-")}:${teamBIds.joinToString("-")}"
+}
+
+private fun AppRoute.mainTabIndex(): Int? = when (this) {
+    AppRoute.Home -> 0
+    AppRoute.Heroes -> 1
+    AppRoute.Teams -> 2
+    AppRoute.Profile -> 3
+    else -> null
 }

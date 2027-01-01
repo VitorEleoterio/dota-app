@@ -1,10 +1,12 @@
 package br.com.eleoterio.dota2heroacademy.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,9 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,10 +51,14 @@ import br.com.eleoterio.dota2heroacademy.ui.components.CrimsonBackdrop
 import br.com.eleoterio.dota2heroacademy.ui.components.CrimsonBottomNavBar
 import br.com.eleoterio.dota2heroacademy.ui.components.CrimsonCardBorder
 import br.com.eleoterio.dota2heroacademy.ui.components.CrimsonDarkCardBg
+import br.com.eleoterio.dota2heroacademy.ui.components.PinchZoomContainer
+import br.com.eleoterio.dota2heroacademy.ui.components.ZoomableHeroImage
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaDeepNight
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaGold
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaTextPrimary
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaTextSecondary
+import kotlin.math.cos
+import kotlin.math.sin
 
 private data class LoreMention(
     val hero: HeroProfile,
@@ -90,11 +99,10 @@ fun HistoryScreen(
             ) {
                 Box(modifier = Modifier.fillMaxWidth().height(230.dp)) {
                     if (profile?.imageUrl?.isNotBlank() == true) {
-                        AsyncImage(
+                        ZoomableHeroImage(
                             model = profile.imageUrl,
                             contentDescription = displayedName,
                             contentScale = ContentScale.Crop,
-                            alignment = Alignment.TopCenter,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -201,7 +209,7 @@ fun HistoryScreen(
                             fontSize = 12.sp
                         )
                     } else {
-                        LoreGraphCenter(profile)
+                        LoreGraphCenter(profile, mentions, onSelectHero)
                         mentions.forEach { mention ->
                             Row(
                                 modifier = Modifier.fillMaxWidth()
@@ -245,31 +253,71 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun LoreGraphCenter(profile: HeroProfile?) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+private fun LoreGraphCenter(
+    profile: HeroProfile?,
+    mentions: List<LoreMention>,
+    onSelectHero: (String) -> Unit
+) {
+    val nodes = mentions.take(8)
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().height(260.dp).padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier.size(66.dp).clip(CircleShape).border(2.dp, DotaGold, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            if (profile?.imageUrl?.isNotBlank() == true) {
-                AsyncImage(
-                    model = profile.imageUrl,
-                    contentDescription = profile.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+        val widthPx = with(density) { maxWidth.toPx() }
+        val heightPx = with(density) { maxHeight.toPx() }
+        val center = Offset(widthPx / 2f, heightPx / 2f)
+        val radius = minOf(widthPx, heightPx) * 0.34f
+        val nodeSize = with(density) { 48.dp.toPx() }
+        PinchZoomContainer(Modifier.fillMaxSize()) {
+            Canvas(Modifier.fillMaxSize()) {
+                nodes.forEachIndexed { index, _ ->
+                    val angle = -Math.PI / 2 + 2 * Math.PI * index / nodes.size
+                    val end = Offset(
+                        x = center.x + radius * cos(angle).toFloat(),
+                        y = center.y + radius * sin(angle).toFloat()
+                    )
+                    drawLine(
+                        color = DotaGold.copy(alpha = 0.6f),
+                        start = center,
+                        end = end,
+                        strokeWidth = 1.5.dp.toPx()
+                    )
+                }
+            }
+            nodes.forEachIndexed { index, mention ->
+                val angle = -Math.PI / 2 + 2 * Math.PI * index / nodes.size
+                val x = with(density) { (center.x + radius * cos(angle).toFloat() - nodeSize / 2f).toDp() }
+                val y = with(density) { (center.y + radius * sin(angle).toFloat() - nodeSize / 2f).toDp() }
+                Box(
+                    modifier = Modifier.offset(x, y).size(48.dp).clip(CircleShape)
+                        .border(1.5.dp, CrimsonCardBorder, CircleShape)
+                        .clickable { onSelectHero(mention.hero.name) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    AsyncImage(
+                        model = mention.hero.imageUrl,
+                        contentDescription = "Abrir história de ${mention.hero.name}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier.align(Alignment.Center).size(68.dp).clip(CircleShape)
+                    .border(2.dp, DotaGold, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (profile?.imageUrl?.isNotBlank() == true) {
+                    AsyncImage(
+                        model = profile.imageUrl,
+                        contentDescription = profile.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Text(profile?.name.orEmpty(), color = DotaGold, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(8.dp))
-        Text("↔", color = DotaTextSecondary)
-        Spacer(Modifier.width(8.dp))
-        Text("menções na lore", color = DotaTextSecondary, fontSize = 11.sp)
     }
 }
 

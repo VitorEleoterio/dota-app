@@ -147,17 +147,17 @@ fun HomeScreen(
                     if (heroes.isEmpty()) {
                         "Dados demonstrativos • valores não conectados ao OpenDota"
                     } else {
-                        "Win rate público • picks e bans profissionais"
+                        "Taxa de vitória pública • escolhas e banimentos profissionais"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DotaTextSecondary
                 )
                 Spacer(Modifier.height(14.dp))
                 val sampleHeroes = listOf(
-                    MetaHero(1, "Invoker", "Inteligência", "78,4%", "Picks 128 • Bans 96", R.drawable.invoker_oficial, DotaGold),
-                    MetaHero(2, "Axe", "Força", "72,1%", "Picks 112 • Bans 74", R.drawable.axe_oficial, Color(0xFFB5B9C0)),
-                    MetaHero(3, "Crystal Maiden", "Inteligência", "68,9%", "Picks 98 • Bans 61", R.drawable.crystal_maiden_oficial, Color(0xFFCD7F32)),
-                    MetaHero(4, "Pudge", "Força", "65,3%", "Picks 91 • Bans 88", R.drawable.pudge_oficial, DotaTextSecondary)
+                    MetaHero(1, "Invoker", "Inteligência", "78,4%", "Escolhas 128 • Banimentos 96", R.drawable.invoker_oficial, DotaGold),
+                    MetaHero(2, "Axe", "Força", "72,1%", "Escolhas 112 • Banimentos 74", R.drawable.axe_oficial, Color(0xFFB5B9C0)),
+                    MetaHero(3, "Crystal Maiden", "Inteligência", "68,9%", "Escolhas 98 • Banimentos 61", R.drawable.crystal_maiden_oficial, Color(0xFFCD7F32)),
+                    MetaHero(4, "Pudge", "Força", "65,3%", "Escolhas 91 • Banimentos 88", R.drawable.pudge_oficial, DotaTextSecondary)
                 )
                 val featuredHeroes = if (heroes.isEmpty()) {
                     sampleHeroes
@@ -177,7 +177,7 @@ fun HomeScreen(
                                 name = hero.name,
                                 attribute = attr,
                                 percent = String.format(java.util.Locale.ROOT, "%.1f%%", hero.publicWinRate * 100f),
-                                picksBans = "Picks ${hero.professionalPicks} • Bans ${hero.professionalBans}",
+                                picksBans = "Escolhas ${hero.professionalPicks} • Banimentos ${hero.professionalBans}",
                                 imageRes = sample?.imageRes ?: R.drawable.invoker_oficial,
                                 accent = sample?.accent ?: DotaGold,
                                 imageUrl = hero.imageUrl

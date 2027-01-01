@@ -60,6 +60,7 @@ import br.com.eleoterio.dota2heroacademy.ui.components.HeartMiniIcon
 import br.com.eleoterio.dota2heroacademy.ui.components.SampleHeroes
 import br.com.eleoterio.dota2heroacademy.ui.components.ShareMiniIcon
 import br.com.eleoterio.dota2heroacademy.ui.components.SparklineChart
+import br.com.eleoterio.dota2heroacademy.ui.components.ZoomableHeroImage
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaCrimson
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaDeepNight
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaGold
@@ -109,11 +110,10 @@ fun HeroDetailScreen(
                         .height(300.dp)
             ) {
                 if (profile?.imageUrl?.isNotBlank() == true) {
-                    AsyncImage(
+                    ZoomableHeroImage(
                         model = profile.imageUrl,
                         contentDescription = displayedName,
                         contentScale = ContentScale.Crop,
-                        alignment = Alignment.TopCenter,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {

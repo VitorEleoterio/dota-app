@@ -283,7 +283,7 @@ fun TeamsScreen(
                                         .padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("${team.winRate} WR", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CrimsonWinGreen)
+                                    Text("${team.winRate} TV", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CrimsonWinGreen)
                                 }
                             }
                             Spacer(Modifier.width(8.dp))
