@@ -13,6 +13,17 @@
 
 ---
 
+
+## 🎬 O app em ação
+
+<p align="center">
+  <img src="docs/gifs/navegacao.gif" width="270" alt="Navegação: início, catálogo, detalhe e história" />
+  <img src="docs/gifs/montador-analise.gif" width="270" alt="Montador de times e análise" />
+  <img src="docs/gifs/meta-perfil.gif" width="270" alt="Meta profissional e perfil" />
+</p>
+
+<p align="center"><i>Navegação pelas telas · Montador 5v5 e análise · Meta profissional e perfil</i></p>
+
 ## 📖 Sobre o projeto
 
 O **Dota Hero Academy** nasceu como um projeto de estudo Android e está sendo modernizado por completo: build atualizada, arquitetura limpa e uma interface nova em **Jetpack Compose** com identidade visual própria (tema *Crimson*: escuro, vermelho carmesim e dourado).
