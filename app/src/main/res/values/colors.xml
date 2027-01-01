@@ -12,4 +12,12 @@
     <color name="colorWhite">#F9FDFF</color>
     <color name="numberPickerColor">#9A1209</color>
     <color name="circleColor">#25F6F6F6</color>
+
+    <!-- Tokens do tema Crimson (sincronizados com ui/theme/Color.kt) -->
+    <color name="crimsonBackground">#0E1013</color>
+    <color name="crimsonSurface">#171A1F</color>
+    <color name="crimsonAccent">#C1261B</color>
+    <color name="crimsonGlow">#2B1110</color>
+    <color name="goldAccent">#DBA63E</color>
+    <color name="goldSoft">#F0C975</color>
 </resources>
