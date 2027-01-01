@@ -87,7 +87,7 @@ private data class PickerRequest(
     val isNeutral: Boolean = false
 )
 
-private val positionNames = listOf("Carry", "Meio", "Offlane", "Suporte 4", "Suporte 5")
+private val positionNames = listOf("Posição 1", "Posição 2", "Posição 3", "Posição 4", "Posição 5")
 
 private val draftSlotsSaver: Saver<SnapshotStateList<DraftHero>, List<Int>> = Saver(
     save = { slots ->
@@ -118,7 +118,10 @@ fun BuilderScreen(
     matchups: Map<Int, List<HeroMatchup>> = emptyMap(),
     onRefreshMatchups: (List<Int>) -> Unit = {},
     initialDraft: SavedTeamDraft? = null,
+    currentDraft: SavedTeamDraft? = null,
+    canPersistDraft: Boolean = true,
     onDraftLoaded: () -> Unit = {},
+    onDraftChanged: (SavedTeamDraft) -> Unit = {},
     onSaveDraft: (SavedTeamDraft) -> Unit = {},
     onLoadLocalizedHero: (Int) -> Unit = {}
 ) {
@@ -130,6 +133,7 @@ fun BuilderScreen(
     }
     var picker by remember { mutableStateOf<PickerRequest?>(null) }
     var pickerQuery by rememberSaveable(picker) { mutableStateOf("") }
+    var hasRestoredCurrentDraft by rememberSaveable { mutableStateOf(false) }
     var showSaveDialog by rememberSaveable { mutableStateOf(false) }
     var savedDraftName by rememberSaveable { mutableStateOf("") }
     var showSuggestionDialog by rememberSaveable { mutableStateOf(false) }
@@ -151,15 +155,33 @@ fun BuilderScreen(
         )
     }
 
-    LaunchedEffect(initialDraft?.id) {
-        initialDraft?.let { saved ->
-            teamA.clear()
-            teamA.addAll(saved.teamA.take(5).map(DraftHeroData::toDraftHero))
-            while (teamA.size < 5) teamA.add(DraftHero())
-            teamB.clear()
-            teamB.addAll(saved.teamB.take(5).map(DraftHeroData::toDraftHero))
-            while (teamB.size < 5) teamB.add(DraftHero())
-            onDraftLoaded()
+    LaunchedEffect(initialDraft?.id, currentDraft?.id, canPersistDraft) {
+        if (initialDraft != null || (canPersistDraft && !hasRestoredCurrentDraft)) {
+            val saved = initialDraft ?: currentDraft
+            saved?.let {
+                teamA.clear()
+                teamA.addAll(it.teamA.take(5).map(DraftHeroData::toDraftHero))
+                while (teamA.size < 5) teamA.add(DraftHero())
+                teamB.clear()
+                teamB.addAll(it.teamB.take(5).map(DraftHeroData::toDraftHero))
+                while (teamB.size < 5) teamB.add(DraftHero())
+            }
+            hasRestoredCurrentDraft = true
+            if (initialDraft != null) onDraftLoaded()
+        }
+    }
+
+    LaunchedEffect(slotsA, slotsB, canPersistDraft, hasRestoredCurrentDraft) {
+        if (canPersistDraft && hasRestoredCurrentDraft) {
+            onDraftChanged(
+                SavedTeamDraft(
+                    id = "current",
+                    name = "Montagem atual",
+                    teamA = slotsA.map(DraftHero::toDraftData),
+                    teamB = slotsB.map(DraftHero::toDraftData),
+                    savedAtMillis = System.currentTimeMillis()
+                )
+            )
         }
     }
 
@@ -458,6 +480,17 @@ fun BuilderScreen(
                             "Analisar confronto",
                             Modifier.weight(1f),
                             onClick = {
+                                if (canPersistDraft) {
+                                    onDraftChanged(
+                                        SavedTeamDraft(
+                                            id = "current",
+                                            name = "Montagem atual",
+                                            teamA = slotsA.map(DraftHero::toDraftData),
+                                            teamB = slotsB.map(DraftHero::toDraftData),
+                                            savedAtMillis = System.currentTimeMillis()
+                                        )
+                                    )
+                                }
                                 onAnalyze(
                                     slotsA.mapNotNull(DraftHero::heroId),
                                     slotsB.mapNotNull(DraftHero::heroId)
@@ -573,7 +606,7 @@ private fun EstimateCard(
             color = DotaTextSecondary
         )
         Text(
-            "Heurística de matchup, posição e atributos de itens; a API não fornece cálculo de sinergia nem prevê partidas.",
+            "Heurística de confronto, posição e atributos de itens; a API não fornece cálculo de sinergia nem prevê partidas.",
             fontSize = 9.sp,
             color = DotaTextSecondary
         )
@@ -843,7 +876,7 @@ private fun ItemSuggestionDialog(
                         }
                     }
                     Text(
-                        "Estimativa heurística; OpenDota não publica efeito causal item × herói. O confronto considera apenas dados reais disponíveis e não é garantia.",
+                        "Estimativa heurística; OpenDota não publica efeito causal de item por herói. O confronto considera apenas dados reais disponíveis e não é garantia.",
                         color = DotaTextSecondary,
                         fontSize = 9.sp,
                         lineHeight = 12.sp,

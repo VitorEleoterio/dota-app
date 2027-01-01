@@ -88,6 +88,7 @@ data class UserProfileData(
     val favoriteHeroId: Int? = null,
     val favoriteHeroIds: List<Int> = emptyList(),
     val savedTeams: List<SavedTeamDraft> = emptyList(),
+    val currentDraft: SavedTeamDraft? = null,
     val analysisHistory: List<AnalysisRecord> = emptyList(),
     val reducedMotion: Boolean = false
 )

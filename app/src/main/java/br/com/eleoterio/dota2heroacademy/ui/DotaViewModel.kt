@@ -31,6 +31,7 @@ data class DotaUiState(
     val errorMessage: String? = null,
     val matchups: Map<Int, List<HeroMatchup>> = emptyMap(),
     val userProfile: UserProfileData = UserProfileData(),
+    val isUserProfileLoaded: Boolean = false,
     val localizedHeroes: Map<Int, LocalizedHeroContent> = emptyMap(),
     val localizedHeroLoading: Set<Int> = emptySet(),
     val localizedHeroErrors: Map<Int, String> = emptyMap()
@@ -54,12 +55,16 @@ class DotaViewModel(
                 .flowOn(Dispatchers.IO)
                 .catch { exception ->
                     mutableState.value = mutableState.value.copy(
-                        errorMessage = exception.message ?: "Não foi possível carregar o perfil salvo."
+                        errorMessage = exception.message ?: "Não foi possível carregar o perfil salvo.",
+                        isUserProfileLoaded = true
                     )
                 }
                 .collect { profile ->
                     if (profileGeneration == persistedProfileGeneration) {
-                        mutableState.value = mutableState.value.copy(userProfile = profile)
+                        mutableState.value = mutableState.value.copy(
+                            userProfile = profile,
+                            isUserProfileLoaded = true
+                        )
                     }
                 }
         }
@@ -91,6 +96,7 @@ class DotaViewModel(
                     errorMessage = result.warnings.takeIf { it.isNotEmpty() }?.joinToString(),
                     matchups = mutableState.value.matchups,
                     userProfile = mutableState.value.userProfile,
+                    isUserProfileLoaded = mutableState.value.isUserProfileLoaded,
                     localizedHeroes = mutableState.value.localizedHeroes,
                     localizedHeroLoading = mutableState.value.localizedHeroLoading,
                     localizedHeroErrors = mutableState.value.localizedHeroErrors
@@ -172,6 +178,10 @@ class DotaViewModel(
 
     fun saveTeamDraft(draft: SavedTeamDraft) = updateUserProfile { profile ->
         profile.copy(savedTeams = listOf(draft) + profile.savedTeams.filterNot { it.id == draft.id })
+    }
+
+    fun saveCurrentDraft(draft: SavedTeamDraft) = updateUserProfile { profile ->
+        profile.copy(currentDraft = draft)
     }
 
     fun recordAnalysis(teamAIds: List<Int>, teamBIds: List<Int>) {
