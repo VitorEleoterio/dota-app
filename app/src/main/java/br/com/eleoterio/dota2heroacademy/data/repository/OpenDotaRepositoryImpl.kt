@@ -1,5 +1,6 @@
 package br.com.eleoterio.dota2heroacademy.data.repository
 
+import android.text.Html
 import androidx.room.withTransaction
 import br.com.eleoterio.dota2heroacademy.data.local.CachedOpenDotaResponse
 import br.com.eleoterio.dota2heroacademy.data.local.OpenDotaDatabase
@@ -12,12 +13,16 @@ import br.com.eleoterio.dota2heroacademy.data.remote.ItemDto
 import br.com.eleoterio.dota2heroacademy.data.remote.OpenDotaApi
 import br.com.eleoterio.dota2heroacademy.data.remote.ProPlayerDto
 import br.com.eleoterio.dota2heroacademy.data.remote.ProTeamDto
+import br.com.eleoterio.dota2heroacademy.data.remote.ValveAbilityDto
+import br.com.eleoterio.dota2heroacademy.data.remote.ValveHeroDataResponse
 import br.com.eleoterio.dota2heroacademy.domain.model.DotaItem
 import br.com.eleoterio.dota2heroacademy.domain.model.DotaSnapshot
 import br.com.eleoterio.dota2heroacademy.domain.model.HeroAbility
 import br.com.eleoterio.dota2heroacademy.domain.model.HeroMatchup
 import br.com.eleoterio.dota2heroacademy.domain.model.HeroProfile
 import br.com.eleoterio.dota2heroacademy.domain.model.HeroTalent
+import br.com.eleoterio.dota2heroacademy.domain.model.LocalizedAbilityContent
+import br.com.eleoterio.dota2heroacademy.domain.model.LocalizedHeroContent
 import br.com.eleoterio.dota2heroacademy.domain.model.ProPlayer
 import br.com.eleoterio.dota2heroacademy.domain.model.ProTeam
 import br.com.eleoterio.dota2heroacademy.domain.model.SnapshotLoadResult
@@ -112,6 +117,51 @@ class OpenDotaRepositoryImpl(
         }.awaitAll().toMap()
     }
 
+    override suspend fun loadLocalizedHero(heroId: Int): LocalizedHeroContent {
+        val sourceUrl = "https://www.dota2.com/datafeed/herodata?language=brazilian&hero_id=$heroId"
+        val response = cachedEndpoint(
+            key = "valveHero:$heroId",
+            type = ValveHeroDataResponse::class.java
+        ) {
+            api.localizedHero(heroId = heroId).also { result ->
+                if (result.result?.data?.heroes.orEmpty().none { it.id == heroId }) {
+                    throw IOException("A Valve não retornou dados localizados para o herói $heroId.")
+                }
+            }
+        }
+        val hero = response.value?.result?.data?.heroes.orEmpty().firstOrNull { it.id == heroId }
+            ?: throw IOException(response.warning ?: "Dados localizados do herói $heroId indisponíveis.")
+        val abilities = hero.abilities.orEmpty().mapNotNull { ability ->
+            val key = ability.name?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            key to LocalizedAbilityContent(
+                name = ability.localizedName.orEmpty(),
+                description = cleanPortugueseDescription(ability.localizedDescription.orEmpty()),
+                levelValues = ability.specialValues.orEmpty().mapNotNull { value ->
+                    val heading = value.heading?.replace(Regex("<[^>]+>"), "")?.trim().orEmpty()
+                    val values = value.values.orEmpty()
+                    if (heading.isBlank() || values.isEmpty()) null
+                    else "$heading ${values.joinToString(" / ", transform = ::formatLocalizedNumber)}"
+                }
+            )
+        }.toMap()
+        val openDotaAbilities = readCache<Map<String, AbilityDto>>(
+            "abilities",
+            mapType<AbilityDto>()
+        ).orEmpty()
+        val talents = hero.talents.orEmpty().mapNotNull { talent ->
+            val key = talent.name?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val openDotaName = openDotaAbilities[key]?.dname.orEmpty()
+            key to resolveLocalizedTokens(talent.localizedName.orEmpty(), talent, openDotaName)
+        }.toMap()
+        return LocalizedHeroContent(
+            heroId = hero.id,
+            lore = decodeValveText(hero.localizedLore.orEmpty()),
+            abilities = abilities,
+            talents = talents,
+            sourceUrl = sourceUrl
+        )
+    }
+
     private suspend fun <T> cachedEndpoint(
         key: String,
         type: Type,
@@ -187,7 +237,18 @@ class OpenDotaRepositoryImpl(
             val heroTalents = abilitySet?.talents.orEmpty().mapNotNull { talent ->
                 val details = abilities[talent.name]
                 val talentName = details?.dname?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-                HeroTalent(talent.name, talentName, talent.level, officialImageUrl(details.img))
+                    HeroTalent(
+                        talent.name,
+                        talentName,
+                        when (talent.level) {
+                            1 -> 10
+                            2 -> 15
+                            3 -> 20
+                            4 -> 25
+                            else -> talent.level
+                        },
+                        officialImageUrl(details.img)
+                    )
             }.sortedWith(compareBy(HeroTalent::level, HeroTalent::name))
 
             HeroProfile(
@@ -265,6 +326,52 @@ class OpenDotaRepositoryImpl(
         return match.value.toFloatOrNull()
     }
 
+    private fun cleanPortugueseDescription(value: String): String =
+        decodeValveText(stripValveEnglishHeading(value))
+            .lineSequence()
+            .map(String::trim)
+            .filter(String::isNotBlank)
+            .joinToString("\n")
+
+    private fun decodeValveText(value: String): String =
+        Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY)
+            .toString()
+            .replace('\u00a0', ' ')
+            .trim()
+
+    private fun resolveLocalizedTokens(
+        value: String,
+        ability: ValveAbilityDto,
+        canonicalName: String
+    ): String {
+        val specialValues = ability.specialValues.orEmpty().associateNotNull(
+            keySelector = { it.name },
+            valueTransform = { it.values?.firstOrNull()?.let(::formatLocalizedNumber) }
+        )
+        val canonicalValues = Regex("\\d+(?:\\.\\d+)?")
+            .findAll(canonicalName)
+            .mapNotNull { it.value.toFloatOrNull()?.let(::formatLocalizedNumber) }
+            .toList()
+        var valueIndex = 0
+        return Regex("\\{s:([^}]+)\\}").replace(value) { match ->
+            val canonicalValue = canonicalValues.getOrNull(valueIndex++)
+            specialValues[match.groupValues[1]] ?: canonicalValue ?: match.value
+        }
+    }
+
+    private fun formatLocalizedNumber(value: Float): String =
+        if (value % 1f == 0f) value.toInt().toString()
+        else String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.2f", value).trimEnd('0').trimEnd(',')
+
+    private inline fun <T, K : Any, V : Any> Iterable<T>.associateNotNull(
+        keySelector: (T) -> K?,
+        valueTransform: (T) -> V?
+    ): Map<K, V> = mapNotNull { item ->
+        val key = keySelector(item) ?: return@mapNotNull null
+        val value = valueTransform(item) ?: return@mapNotNull null
+        key to value
+    }.toMap()
+
     private fun ProTeamDto.toDomain() = ProTeam(
         id = teamId,
         name = name.orEmpty(),
@@ -292,4 +399,11 @@ class OpenDotaRepositoryImpl(
     private inline fun <reified T> listType(): Type = object : TypeToken<List<T>>() {}.type
     private inline fun <reified T> mapType(): Type = object : TypeToken<Map<String, T>>() {}.type
 
+}
+
+internal fun stripValveEnglishHeading(value: String): String {
+    val normalized = value.trim()
+    if (!normalized.startsWith("Em inglês:", ignoreCase = true)) return normalized
+    val lineBreak = Regex("<br\\s*/?>|\\r?\\n", RegexOption.IGNORE_CASE).find(normalized)
+    return lineBreak?.let { normalized.substring(it.range.last + 1).trim() }.orEmpty()
 }

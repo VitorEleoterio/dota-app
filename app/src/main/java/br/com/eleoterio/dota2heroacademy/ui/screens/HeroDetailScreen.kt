@@ -22,12 +22,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +46,7 @@ import coil.compose.AsyncImage
 import br.com.eleoterio.dota2heroacademy.domain.model.HeroAbility
 import br.com.eleoterio.dota2heroacademy.domain.model.HeroProfile
 import br.com.eleoterio.dota2heroacademy.domain.model.HeroTalent
+import br.com.eleoterio.dota2heroacademy.domain.model.LocalizedHeroContent
 import br.com.eleoterio.dota2heroacademy.ui.components.AttrAgilityColor
 import br.com.eleoterio.dota2heroacademy.ui.components.AttrIntelligenceColor
 import br.com.eleoterio.dota2heroacademy.ui.components.AttrStrengthColor
@@ -69,14 +73,22 @@ fun HeroDetailScreen(
     onBack: () -> Unit = {},
     onOpenHistory: (String) -> Unit = {},
     onNavigateTab: (Int) -> Unit = {},
-    profile: HeroProfile? = null
+    profile: HeroProfile? = null,
+    localizedContent: LocalizedHeroContent? = null,
+    isLocalizedContentLoading: Boolean = false,
+    localizedContentError: String? = null,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {}
 ) {
     val hero = remember(heroName) { SampleHeroes.byName(heroName) }
-    var selectedAbility by remember { mutableIntStateOf(3) }
-    var isFavorite by remember { mutableStateOf(false) }
-    val displayedStrength = profile?.strength?.takeIf { it > 0 } ?: hero.str
-    val displayedAgility = profile?.agility?.takeIf { it > 0 } ?: hero.agi
-    val displayedIntelligence = profile?.intelligence?.takeIf { it > 0 } ?: hero.intStat
+    var selectedLevel by rememberSaveable { mutableIntStateOf(1) }
+    val level = selectedLevel.coerceIn(1, 30)
+    val displayedStrength = profile?.let { levelAttribute(it.strength, it.strengthGain, level) }
+        ?: hero.str
+    val displayedAgility = profile?.let { levelAttribute(it.agility, it.agilityGain, level) }
+        ?: hero.agi
+    val displayedIntelligence = profile?.let { levelAttribute(it.intelligence, it.intelligenceGain, level) }
+        ?: hero.intStat
     val displayedName = profile?.name ?: hero.name
 
     Scaffold(
@@ -173,7 +185,8 @@ fun HeroDetailScreen(
                                 maxLines = 1
                             )
                             Text(
-                                profile?.roles?.joinToString(" • ")?.takeIf(String::isNotBlank) ?: hero.title,
+                                profile?.roles?.joinToString(" • ") { it.toPortugueseRole() }
+                                    ?.takeIf(String::isNotBlank) ?: hero.title,
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                                 color = DotaTextPrimary.copy(alpha = 0.82f),
                                 maxLines = 1
@@ -221,7 +234,7 @@ fun HeroDetailScreen(
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.45f))
-                            .clickable { isFavorite = !isFavorite },
+                            .clickable(onClick = onToggleFavorite),
                         contentAlignment = Alignment.Center
                     ) {
                         HeartMiniIcon(filled = isFavorite, tint = DotaTextPrimary, modifier = Modifier.size(18.dp))
@@ -234,9 +247,16 @@ fun HeroDetailScreen(
 
                 // Atributos com barras
                 Text(
-                    "Atributos",
+                    "Atributos • nível $level",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = DotaTextPrimary
+                )
+                Slider(
+                    value = level.toFloat(),
+                    onValueChange = { selectedLevel = it.toInt().coerceIn(1, 30) },
+                    valueRange = 1f..30f,
+                    steps = 28,
+                    enabled = profile != null
                 )
                 Spacer(Modifier.height(10.dp))
                 AttributeBarRow("Força", displayedStrength, 32f, AttrStrengthColor)
@@ -247,7 +267,13 @@ fun HeroDetailScreen(
 
                 Spacer(Modifier.height(22.dp))
 
-                OfficialAbilitiesSection(profile)
+                OfficialAbilitiesSection(
+                    profile = profile,
+                    localizedContent = localizedContent,
+                    selectedLevel = level,
+                    isLoading = isLocalizedContentLoading,
+                    errorMessage = localizedContentError
+                )
 
                 Spacer(Modifier.height(22.dp))
 
@@ -318,7 +344,13 @@ fun HeroDetailScreen(
 }
 
 @Composable
-private fun OfficialAbilitiesSection(profile: HeroProfile?) {
+private fun OfficialAbilitiesSection(
+    profile: HeroProfile?,
+    localizedContent: LocalizedHeroContent?,
+    selectedLevel: Int,
+    isLoading: Boolean,
+    errorMessage: String?
+) {
     Column {
         Text(
             "Habilidades e passivas",
@@ -326,6 +358,14 @@ private fun OfficialAbilitiesSection(profile: HeroProfile?) {
             color = DotaTextPrimary
         )
         Spacer(Modifier.height(10.dp))
+        if (localizedContent == null && !isLoading && errorMessage != null) {
+            Text(
+                "Não foi possível carregar o conteúdo oficial em português: $errorMessage",
+                color = DotaTextSecondary,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         val abilities = profile?.abilities.orEmpty()
         if (abilities.isEmpty()) {
             Text(
@@ -335,7 +375,7 @@ private fun OfficialAbilitiesSection(profile: HeroProfile?) {
             )
         } else {
             abilities.forEach { ability ->
-                OfficialAbilityCard(ability)
+                OfficialAbilityCard(ability, localizedContent, isLoading, errorMessage)
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -351,7 +391,13 @@ private fun OfficialAbilitiesSection(profile: HeroProfile?) {
             Text("Talentos oficiais indisponíveis no momento.", color = DotaTextSecondary, fontSize = 12.sp)
         } else {
             talents.groupBy(HeroTalent::level).toSortedMap().forEach { (level, options) ->
-                Text("Nível $level", color = DotaGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                val unlocked = selectedLevel >= level
+                Text(
+                    "Nível $level${if (unlocked) " • liberado" else " • indisponível neste nível"}",
+                    color = if (unlocked) DotaGold else DotaTextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
                 options.forEach { talent ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
@@ -364,7 +410,17 @@ private fun OfficialAbilitiesSection(profile: HeroProfile?) {
                             modifier = Modifier.size(30.dp).clip(RoundedCornerShape(6.dp))
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(talent.name, color = DotaTextPrimary, fontSize = 12.sp)
+                        Text(
+                            localizedContent?.talents?.get(talent.id)
+                                ?: when {
+                                    isLoading -> "Carregando nome oficial em português…"
+                                    localizedContent != null || errorMessage != null ->
+                                        "Nome oficial em português indisponível."
+                                    else -> "Nome oficial em português não carregado."
+                                },
+                            color = if (unlocked) DotaTextPrimary else DotaTextSecondary,
+                            fontSize = 12.sp
+                        )
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -374,7 +430,12 @@ private fun OfficialAbilitiesSection(profile: HeroProfile?) {
 }
 
 @Composable
-private fun OfficialAbilityCard(ability: HeroAbility) {
+private fun OfficialAbilityCard(
+    ability: HeroAbility,
+    localizedContent: LocalizedHeroContent?,
+    isLoading: Boolean,
+    errorMessage: String?
+) {
     Column(
         modifier = Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -402,13 +463,66 @@ private fun OfficialAbilityCard(ability: HeroAbility) {
             Spacer(Modifier.width(8.dp))
             Text("CD ${ability.cooldown.ifBlank { "—" }}", color = DotaTextSecondary, fontSize = 9.sp)
         }
-        if (ability.description.isNotBlank()) {
-            Text(ability.description, color = DotaTextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        val localizedDescription = localizedContent?.abilities?.get(ability.id)?.description.orEmpty()
+        if (localizedDescription.isNotBlank()) {
+            Text(localizedDescription, color = DotaTextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        } else if (localizedContent != null || (!isLoading && errorMessage != null)) {
+            Text(
+                "Descrição em português indisponível; o nome oficial original foi mantido.",
+                color = DotaTextSecondary,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        } else if (isLoading) {
+            Text(
+                "Descrição oficial em português carregando…",
+                color = DotaTextSecondary,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        } else {
+            Text(
+                "Descrição em português não publicada pela fonte oficial.",
+                color = DotaTextSecondary,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
-        ability.levelValues.forEach { value ->
-            Text(value, color = DotaGold.copy(alpha = 0.9f), fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
+        val localizedValues = localizedContent?.abilities?.get(ability.id)?.levelValues.orEmpty()
+        when {
+            localizedValues.isNotEmpty() -> localizedValues.forEach { value ->
+                Text(value, color = DotaGold.copy(alpha = 0.9f), fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
+            }
+            localizedContent == null && isLoading -> Text(
+                "Valores por nível carregando…",
+                color = DotaTextSecondary,
+                fontSize = 9.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            else -> Text(
+                "Valores por nível não publicados pela fonte oficial.",
+                color = DotaTextSecondary,
+                fontSize = 9.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
     }
+}
+
+private fun levelAttribute(base: Int, gain: Float, level: Int): Int =
+    kotlin.math.floor(base + gain * (level - 1)).toInt()
+
+private fun String.toPortugueseRole(): String = when (this) {
+    "Carry" -> "Carregador"
+    "Escape" -> "Fuga"
+    "Nuker" -> "Explosão"
+    "Initiator" -> "Iniciador"
+    "Durable" -> "Resistente"
+    "Disabler" -> "Desarme"
+    "Jungler" -> "Selva"
+    "Support" -> "Suporte"
+    "Pusher" -> "Empurrador"
+    else -> this
 }
 
 @Composable

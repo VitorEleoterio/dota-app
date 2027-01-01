@@ -8,7 +8,8 @@ import kotlin.math.roundToInt
 data class DraftSelection(
     val heroId: Int?,
     val itemIds: List<Int?>,
-    val neutralItemId: Int?
+    val neutralItemId: Int?,
+    val level: Int = 1
 )
 
 data class DraftEstimate(
@@ -58,7 +59,9 @@ class EstimateDraftUseCase {
         val matchupAdvantage = if (pairs > 0) matchupPoints / pairs * 0.45f else 0f
         val positionAdvantage = (positionScore(teamA, heroes) - positionScore(teamB, heroes)) * 1.2f
         val synergyAdvantage = (roleCoverage(teamA, heroes) - roleCoverage(teamB, heroes)) * 0.7f
-        val baseA = (50f + matchupAdvantage + positionAdvantage + synergyAdvantage).coerceIn(10f, 90f)
+        val levelAdvantage = (levelGrowth(teamA, heroes) - levelGrowth(teamB, heroes)) * 0.025f
+        val baseA = (50f + matchupAdvantage + positionAdvantage + synergyAdvantage + levelAdvantage)
+            .coerceIn(10f, 90f)
         val itemAdvantage = itemScore(teamA, heroes, items) - itemScore(teamB, heroes, items)
         val withItems = (baseA + itemAdvantage).coerceIn(10f, 90f).roundToInt()
         val withoutItems = baseA.roundToInt()
@@ -84,6 +87,15 @@ class EstimateDraftUseCase {
         }.distinct().size
         return roleGroups / 5f
     }
+
+    private fun levelGrowth(team: List<DraftSelection>, heroes: Map<Int, HeroProfile>): Float =
+        team.sumOf { slot ->
+            val hero = slot.heroId?.let(heroes::get) ?: return@sumOf 0.0
+            val gainedAttributes = hero.strengthGain +
+                hero.agilityGain +
+                hero.intelligenceGain
+            gainedAttributes.toDouble() * (slot.level.coerceIn(1, 30) - 1)
+        }.toFloat()
 
     private fun itemScore(
         team: List<DraftSelection>,

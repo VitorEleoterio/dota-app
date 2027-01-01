@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +68,7 @@ fun MetaScreen(
     onNavigateTab: (Int) -> Unit = {},
     heroes: List<HeroProfile> = emptyList()
 ) {
-    var selectedChip by remember { mutableStateOf("Pick + ban") }
+    var selectedChip by rememberSaveable { mutableStateOf("Pick + ban") }
     val chips = listOf("Pick + ban", "Mais picks", "Mais bans")
 
     val rankedHeroes = remember(heroes, selectedChip) {

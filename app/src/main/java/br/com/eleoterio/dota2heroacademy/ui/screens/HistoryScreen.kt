@@ -1,7 +1,5 @@
 package br.com.eleoterio.dota2heroacademy.ui.screens
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,53 +26,56 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import br.com.eleoterio.dota2heroacademy.domain.model.HeroProfile
-import br.com.eleoterio.dota2heroacademy.R
-import br.com.eleoterio.dota2heroacademy.ui.components.AttrIntelligenceColor
-import br.com.eleoterio.dota2heroacademy.ui.components.AttrStrengthColor
+import br.com.eleoterio.dota2heroacademy.domain.model.LocalizedHeroContent
 import br.com.eleoterio.dota2heroacademy.ui.components.BackArrowIcon
 import br.com.eleoterio.dota2heroacademy.ui.components.CrimsonBackdrop
 import br.com.eleoterio.dota2heroacademy.ui.components.CrimsonBottomNavBar
 import br.com.eleoterio.dota2heroacademy.ui.components.CrimsonCardBorder
 import br.com.eleoterio.dota2heroacademy.ui.components.CrimsonDarkCardBg
-import br.com.eleoterio.dota2heroacademy.ui.components.SampleHeroes
-import br.com.eleoterio.dota2heroacademy.ui.theme.DotaCrimson
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaDeepNight
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaGold
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaTextPrimary
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaTextSecondary
 
+private data class LoreMention(
+    val hero: HeroProfile,
+    val sentence: String
+)
+
 @Composable
 fun HistoryScreen(
-    heroName: String = "Invoker",
-    onBack: () -> Unit = {},
-    onSelectHero: (String) -> Unit = {},
-    onNavigateTab: (Int) -> Unit = {},
-    profile: HeroProfile? = null
+    heroName: String,
+    onBack: () -> Unit,
+    onSelectHero: (String) -> Unit,
+    onNavigateTab: (Int) -> Unit,
+    profile: HeroProfile?,
+    heroes: List<HeroProfile>,
+    localizedContent: LocalizedHeroContent?,
+    isLoading: Boolean,
+    errorMessage: String?
 ) {
-    val hero = remember(heroName) { SampleHeroes.byName(heroName) }
     val displayedName = profile?.name ?: heroName
-    val displayedLore = profile?.lore?.takeIf(String::isNotBlank)
-        ?: if (hero.name.equals(heroName, ignoreCase = true)) hero.lore
-        else "História oficial indisponível enquanto os dados OpenDota não carregam."
-    var expandedLore by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    val lore = localizedContent?.lore.orEmpty()
+    val mentions = remember(localizedContent, profile, heroes) {
+        if (localizedContent == null || profile == null) emptyList()
+        else findLoreMentions(lore, profile, heroes)
+    }
+    var sourceExpanded by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = DotaDeepNight,
@@ -88,263 +88,214 @@ fun HistoryScreen(
                     .padding(bottom = innerPadding.calculateBottomPadding())
                     .verticalScroll(rememberScrollState())
             ) {
-            Box(modifier = Modifier.fillMaxWidth().height(230.dp)) {
-                if (profile?.imageUrl?.isNotBlank() == true) {
-                    AsyncImage(
-                        model = profile.imageUrl,
-                        contentDescription = displayedName,
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.TopCenter,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = hero.bannerRes),
-                        contentDescription = displayedName,
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.TopCenter,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
+                Box(modifier = Modifier.fillMaxWidth().height(230.dp)) {
+                    if (profile?.imageUrl?.isNotBlank() == true) {
+                        AsyncImage(
+                            model = profile.imageUrl,
+                            contentDescription = displayedName,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.TopCenter,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(
                             Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.5f),
+                                0f to Color.Black.copy(alpha = 0.5f),
                                 0.55f to Color.Transparent,
-                                1.0f to DotaDeepNight
+                                1f to DotaDeepNight
                             )
                         )
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.45f))
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        BackArrowIcon(DotaTextPrimary, Modifier.size(20.dp))
+                        Box(
+                            modifier = Modifier.size(38.dp).clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.45f))
+                                .clickable(onClick = onBack),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            BackArrowIcon(DotaTextPrimary, Modifier.size(20.dp))
+                        }
+                        Text(
+                            "História e relações",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = DotaTextPrimary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Spacer(Modifier.width(38.dp))
                     }
                     Text(
-                        text = "História e Relações • $displayedName",
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        displayedName,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(20.dp),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = DotaTextPrimary
                     )
-                    Text("•••", color = DotaTextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
                 }
 
-                // Badge HISTÓRIA centralizado sobre o gradiente
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF7B4C11), Color(0xFFB57822), Color(0xFF7B4C11))))
-                        .border(1.dp, DotaGold.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 18.dp, vertical = 5.dp)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Text("História oficial", color = DotaGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    when {
+                        lore.isNotBlank() -> Text(
+                            lore,
+                            color = DotaTextPrimary.copy(alpha = 0.92f),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 19.sp)
+                        )
+                        isLoading -> Text(
+                            "Carregando a biografia oficial em português brasileiro…",
+                            color = DotaTextSecondary,
+                            fontSize = 12.sp
+                        )
+                        else -> Text(
+                            errorMessage ?: "A biografia oficial em português não está disponível no momento. Nenhuma tradução automática ou história inventada será exibida.",
+                            color = DotaTextSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { sourceExpanded = !sourceExpanded },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Fonte: Valve Dota 2 • português brasileiro", color = DotaGold, fontSize = 11.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(if (sourceExpanded) "−" else "+", color = DotaGold)
+                    }
+                    if (sourceExpanded && localizedContent != null) {
+                        Text(
+                            localizedContent.sourceUrl,
+                            color = DotaTextSecondary,
+                            fontSize = 9.sp,
+                            modifier = Modifier.clickable { uriHandler.openUri(localizedContent.sourceUrl) }
+                        )
+                    }
+
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        "HISTÓRIA",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.6.sp,
-                        color = Color.White
+                        "Menções explícitas na história",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = DotaTextPrimary
                     )
-                }
-            }
+                    Text(
+                        "O grafo mostra apenas heróis nomeados no texto oficial. Menção não significa parentesco, rivalidade ou aliança.",
+                        color = DotaTextSecondary,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = displayedLore,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 19.sp),
-                    color = DotaTextPrimary.copy(alpha = 0.90f),
-                    maxLines = if (expandedLore) Int.MAX_VALUE else 5,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Start
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (expandedLore) "Ler menos" else "Ler mais",
-                    color = DotaGold,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { expandedLore = !expandedLore }
-                )
-
-                Spacer(Modifier.height(22.dp))
-
-                // Cabeçalho Relações
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
+                    if (mentions.isEmpty()) {
                         Text(
-                            "Relações",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = DotaTextPrimary
-                        )
-                        Text(
-                            "Atalhos visuais • OpenDota não publica relações de lore",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = DotaTextSecondary
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // Grafo visual de conexões com Canvas
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val c = Offset(size.width / 2f, size.height * 0.44f)
-                        val nodes = listOf(
-                            Offset(size.width * 0.16f, size.height * 0.22f) to DotaGold,
-                            Offset(size.width * 0.84f, size.height * 0.22f) to DotaGold,
-                            Offset(size.width * 0.16f, size.height * 0.62f) to AttrIntelligenceColor,
-                            Offset(size.width * 0.84f, size.height * 0.62f) to AttrStrengthColor,
-                            Offset(size.width * 0.50f, size.height * 0.84f) to DotaGold
-                        )
-                        nodes.forEach { (pt, color) ->
-                            drawLine(color = color.copy(alpha = 0.72f), start = c, end = pt, strokeWidth = 4f)
-                            drawCircle(color = color, radius = 6f, center = Offset((c.x + pt.x) / 2f, (c.y + pt.y) / 2f))
-                        }
-                    }
-
-                    // Nós periféricos
-                    RelationNode("Axe", R.drawable.axe_oficial, DotaGold, Modifier.align(Alignment.TopStart).offset(x = 18.dp, y = 20.dp)) { onSelectHero("Axe") }
-                    RelationNode("Anti-Mage", R.drawable.anti_mage_oficial, DotaGold, Modifier.align(Alignment.TopEnd).offset(x = (-14).dp, y = 20.dp)) { onSelectHero("Anti-Mage") }
-                    RelationNode("Crystal Maiden", R.drawable.crystal_maiden_oficial, AttrIntelligenceColor, Modifier.align(Alignment.CenterStart).offset(x = 4.dp, y = 20.dp)) { onSelectHero("Crystal Maiden") }
-                    RelationNode("Lina", R.drawable.lina_oficial, AttrStrengthColor, Modifier.align(Alignment.CenterEnd).offset(x = (-18).dp, y = 20.dp)) { onSelectHero("Lina") }
-                    RelationNode("Pudge", R.drawable.pudge_oficial, DotaGold, Modifier.align(Alignment.BottomCenter).offset(y = (-4).dp)) { onSelectHero("Pudge") }
-
-                    // Nó central
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = (-12).dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(80.dp)
-                                .clip(CircleShape)
-                                .border(2.5.dp, DotaGold, CircleShape)
-                                .background(DotaDeepNight)
-                        ) {
-                            if (profile?.imageUrl?.isNotBlank() == true) {
-                                AsyncImage(
-                                    model = profile.imageUrl,
-                                    contentDescription = displayedName,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                            if (localizedContent == null) {
+                                "As relações não podem ser inferidas sem a biografia oficial em português."
                             } else {
-                                Image(
-                                    painter = painterResource(id = hero.portraitRes),
-                                    contentDescription = displayedName,
+                                "A biografia não menciona explicitamente outros heróis pelo nome."
+                            },
+                            color = DotaTextSecondary,
+                            fontSize = 12.sp
+                        )
+                    } else {
+                        LoreGraphCenter(profile)
+                        mentions.forEach { mention ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(CrimsonDarkCardBg)
+                                    .border(1.dp, CrimsonCardBorder, RoundedCornerShape(13.dp))
+                                    .clickable { onSelectHero(mention.hero.name) }
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AsyncImage(
+                                    model = mention.hero.imageUrl,
+                                    contentDescription = mention.hero.name,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(8.dp))
                                 )
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        mention.hero.name,
+                                        color = DotaGold,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        mention.sentence,
+                                        color = DotaTextSecondary,
+                                        fontSize = 10.sp,
+                                        lineHeight = 14.sp
+                                    )
+                                    Text("Tocar para recentralizar", color = DotaTextPrimary, fontSize = 9.sp)
+                                }
                             }
                         }
                     }
+                    Spacer(Modifier.height(16.dp))
                 }
-
-                Spacer(Modifier.height(6.dp))
-
-                // Legenda
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LegendDot("Família", DotaGold, isDiamond = false)
-                    LegendDot("Rivais", AttrStrengthColor, isDiamond = true)
-                    LegendDot("Aliados", AttrIntelligenceColor, isDiamond = false)
-                }
-
-                Spacer(Modifier.height(16.dp))
-
-                // Card de citação
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(CrimsonDarkCardBg)
-                        .border(1.dp, CrimsonCardBorder, RoundedCornerShape(14.dp))
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Text("“", fontSize = 34.sp, color = DotaGold, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            hero.quote.replace("“", "").replace("”", ""),
-                            color = DotaTextPrimary,
-                            fontStyle = FontStyle.Italic,
-                            lineHeight = 20.sp,
-                            fontSize = 14.sp
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text("— ${hero.name}", color = DotaTextSecondary, fontSize = 12.sp)
-                    }
-                }
-                Spacer(Modifier.height(18.dp))
             }
         }
-        }
     }
 }
 
 @Composable
-private fun RelationNode(
-    name: String,
-    imageRes: Int,
-    borderColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = modifier.clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun LoreGraphCenter(profile: HeroProfile?) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(
-            painter = painterResource(id = imageRes),
-            contentDescription = name,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .border(2.dp, borderColor, CircleShape)
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(name, fontSize = 9.sp, color = DotaTextPrimary, maxLines = 1)
+        Box(
+            modifier = Modifier.size(66.dp).clip(CircleShape).border(2.dp, DotaGold, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (profile?.imageUrl?.isNotBlank() == true) {
+                AsyncImage(
+                    model = profile.imageUrl,
+                    contentDescription = profile.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(profile?.name.orEmpty(), color = DotaGold, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(8.dp))
+        Text("↔", color = DotaTextSecondary)
+        Spacer(Modifier.width(8.dp))
+        Text("menções na lore", color = DotaTextSecondary, fontSize = 11.sp)
     }
 }
 
-@Composable
-private fun LegendDot(label: String, color: Color, isDiamond: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(8.dp)
-                .then(if (isDiamond) Modifier.rotate(45f) else Modifier.clip(CircleShape))
-                .background(color)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 12.sp, color = DotaTextSecondary)
-    }
+private fun findLoreMentions(
+    lore: String,
+    currentHero: HeroProfile,
+    heroes: List<HeroProfile>
+): List<LoreMention> {
+    val sentences = lore.split(Regex("(?<=[.!?])\\s+")).filter(String::isNotBlank)
+    return heroes.asSequence()
+        .filterNot { it.id == currentHero.id }
+        .mapNotNull { candidate ->
+            val name = normalizeLore(candidate.name).trim()
+            if (name.isBlank()) return@mapNotNull null
+            val namePattern = Regex(
+                "(?<![\\p{L}\\p{N}])${Regex.escape(name)}(?![\\p{L}\\p{N}])",
+                RegexOption.IGNORE_CASE
+            )
+            val sentence = sentences.firstOrNull { namePattern.containsMatchIn(normalizeLore(it)) }
+                ?: return@mapNotNull null
+            LoreMention(candidate, sentence.trim())
+        }
+        .take(12)
+        .toList()
 }
+
+private fun normalizeLore(value: String): String =
+    java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")

@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,10 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,9 +85,10 @@ fun TeamsScreen(
     liveTeams: List<ProTeam> = emptyList(),
     proPlayers: List<ProPlayer> = emptyList()
 ) {
-    var search by remember { mutableStateOf("") }
-    var selectedRegion by remember { mutableStateOf("Todos") }
-    var selectedTeamName by remember { mutableStateOf("Team Spirit") }
+    var search by rememberSaveable { mutableStateOf("") }
+    var selectedRegion by rememberSaveable { mutableStateOf("Todos") }
+    var selectedTeamName by rememberSaveable { mutableStateOf("Team Spirit") }
+    val normalizedSearch = remember(search) { normalizeSearch(search) }
 
     val regions = if (liveTeams.isEmpty()) listOf("Todos") else listOf("Todos", "Não informado")
     val teams = remember(liveTeams, proPlayers) {
@@ -115,9 +118,13 @@ fun TeamsScreen(
         }
     }
 
-    val filteredTeams = teams.filter {
-        (selectedRegion == "Todos" || it.region.equals(selectedRegion, ignoreCase = true)) &&
-            (search.isBlank() || it.name.contains(search, true) || it.roster.contains(search, true))
+    val filteredTeams = remember(teams, selectedRegion, normalizedSearch) {
+        teams.filter {
+            (selectedRegion == "Todos" || it.region.equals(selectedRegion, ignoreCase = true)) &&
+                (normalizedSearch.isBlank() ||
+                    normalizeSearch(it.name).contains(normalizedSearch) ||
+                    normalizeSearch(it.roster).contains(normalizedSearch))
+        }
     }
 
     val activeTeam = teams.firstOrNull { it.name == selectedTeamName } ?: teams.first()
@@ -127,15 +134,16 @@ fun TeamsScreen(
         bottomBar = { CrimsonBottomNavBar(selectedIndex = 2, onSelect = onNavigateTab) }
     ) { innerPadding ->
         CrimsonBackdrop(flamesAlpha = 0.12f) {
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = innerPadding.calculateBottomPadding())
-                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = innerPadding.calculateBottomPadding()),
+                contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                CrimsonBrandTopBar()
+                item { CrimsonBrandTopBar() }
 
-                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                item {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(
                         "Times e Pros",
                         style = MaterialTheme.typography.headlineMedium.copy(
@@ -206,6 +214,25 @@ fun TeamsScreen(
                     }
 
                     Spacer(Modifier.height(16.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(CrimsonButtonGradient)
+                            .border(1.dp, DotaGold.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                            .clickable(onClick = onOpenBuilder)
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "Abrir Montador de Times  ›",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DotaTextPrimary
+                        )
+                    }
+
+                    Spacer(Modifier.height(16.dp))
 
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -218,8 +245,11 @@ fun TeamsScreen(
                     }
 
                     Spacer(Modifier.height(10.dp))
+                    }
+                }
 
-                    filteredTeams.forEach { team ->
+                items(filteredTeams, key = ProTeamData::name) { team ->
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                         val isActive = team.name == activeTeam.name
                         Row(
                             modifier = Modifier
@@ -261,7 +291,21 @@ fun TeamsScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                     }
+                }
 
+                if (filteredTeams.isEmpty()) {
+                    item {
+                        Text(
+                            "Nenhum time ou jogador encontrado.",
+                            color = DotaTextSecondary,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)
+                        )
+                    }
+                }
+
+                item {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Spacer(Modifier.height(10.dp))
 
                     // Pool de heróis mais jogados do time selecionado
@@ -306,27 +350,20 @@ fun TeamsScreen(
                             }
                         }
 
-                        Spacer(Modifier.height(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(DotaSurface)
-                                .border(1.dp, CrimsonCardBorder, RoundedCornerShape(10.dp))
-                                .clickable(onClick = onOpenBuilder)
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("Montar confronto com este time  ›", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DotaTextPrimary)
-                        }
                     }
 
                     Spacer(Modifier.height(18.dp))
+                    }
                 }
             }
         }
     }
 }
+
+private fun normalizeSearch(value: String): String =
+    java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase(java.util.Locale.ROOT)
 
 @Composable
 private fun TeamCrest(letter: String, accent: Color, modifier: Modifier = Modifier, logoUrl: String = "") {

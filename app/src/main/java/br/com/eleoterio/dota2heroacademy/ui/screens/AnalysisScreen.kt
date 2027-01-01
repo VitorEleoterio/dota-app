@@ -89,7 +89,7 @@ fun AnalysisScreen(
 
     Scaffold(
         containerColor = DotaDeepNight,
-        bottomBar = { CrimsonBottomNavBar(selectedIndex = 3, onSelect = onNavigateTab) }
+        bottomBar = { CrimsonBottomNavBar(selectedIndex = 2, onSelect = onNavigateTab) }
     ) { innerPadding ->
         CrimsonBackdrop(flamesAlpha = 0.12f) {
             Column(

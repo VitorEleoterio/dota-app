@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,10 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -27,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -71,8 +79,9 @@ fun HeroesScreen(
     isLoading: Boolean = false,
     errorMessage: String? = null
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf("Todos") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedFilter by rememberSaveable { mutableStateOf("Todos") }
+    val normalizedQuery = remember(searchQuery) { normalizeSearch(searchQuery) }
 
     val filters = listOf(
         "Todos" to DotaTextPrimary,
@@ -82,13 +91,16 @@ fun HeroesScreen(
         "Universal" to AttrUniversalColor
     )
 
-    val sourceHeroes = remember(heroes) {
-        heroes.map { it.toHeroData() }.ifEmpty { SampleHeroes.all }
+    val sourceHeroes = remember(heroes, isLoading) {
+        heroes.map { it.toHeroData() }.ifEmpty { if (isLoading) emptyList() else SampleHeroes.all }
     }
-    val filteredHeroes = sourceHeroes.filter { hero ->
-        val matchesAttr = selectedFilter == "Todos" || hero.attribute.label == selectedFilter
-        val matchesQuery = searchQuery.isBlank() || hero.name.contains(searchQuery.trim(), ignoreCase = true)
-        matchesAttr && matchesQuery
+    val showSkeleton = isLoading && heroes.isEmpty()
+    val filteredHeroes = remember(sourceHeroes, selectedFilter, normalizedQuery) {
+        sourceHeroes.filter { hero ->
+            val matchesAttr = selectedFilter == "Todos" || hero.attribute.label == selectedFilter
+            val matchesQuery = normalizedQuery.isBlank() || normalizeSearch(hero.name).contains(normalizedQuery)
+            matchesAttr && matchesQuery
+        }
     }
 
     Scaffold(
@@ -96,14 +108,15 @@ fun HeroesScreen(
         bottomBar = { CrimsonBottomNavBar(selectedIndex = 1, onSelect = onNavigateTab) }
     ) { innerPadding ->
         CrimsonBackdrop(flamesAlpha = 0.11f) {
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .padding(bottom = innerPadding.calculateBottomPadding())
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .padding(bottom = innerPadding.calculateBottomPadding()),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
             ) {
+                item {
+                    Column {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -236,46 +249,105 @@ fun HeroesScreen(
                 }
 
                 Spacer(Modifier.height(16.dp))
-
-                // Grade 2 colunas de retratos oficiais
-                val rows = filteredHeroes.chunked(2)
-                rows.forEach { rowHeroes ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        rowHeroes.forEach { hero ->
-                            HeroCatalogCard(
-                                hero = hero,
-                                onClick = { onHeroClick(hero.name) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (rowHeroes.size == 1) {
-                            Spacer(Modifier.weight(1f))
-                        }
                     }
-                    Spacer(Modifier.height(12.dp))
                 }
 
-                if (filteredHeroes.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "Nenhum herói encontrado.",
-                            color = DotaTextSecondary,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
+                // Grade 2 colunas de retratos oficiais
+                if (showSkeleton) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            repeat(3) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    repeat(2) {
+                                        HeroCardSkeleton(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    items(
+                        items = filteredHeroes.chunked(2),
+                        key = { row -> row.firstOrNull()?.name.orEmpty() }
+                    ) { rowHeroes ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            rowHeroes.forEach { hero ->
+                                HeroCatalogCard(
+                                    hero = hero,
+                                    onClick = { onHeroClick(hero.name) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (rowHeroes.size == 1) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
+
+                if (filteredHeroes.isEmpty() && !showSkeleton) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "Nenhum herói encontrado.",
+                                color = DotaTextSecondary,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun HeroCardSkeleton(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "hero_card_shimmer")
+    val alpha by transition.animateFloat(
+        initialValue = 0.28f,
+        targetValue = 0.65f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "hero_card_shimmer_alpha"
+    )
+    Column(
+        modifier = modifier.height(204.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(DotaSurface)
+            .border(1.dp, CrimsonCardBorder, RoundedCornerShape(16.dp))
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(104.dp)
+                .background(Color(0xFF454A53).copy(alpha = alpha))
+        )
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier.padding(horizontal = 12.dp).fillMaxWidth(0.72f).height(12.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color(0xFF454A53).copy(alpha = alpha))
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier.padding(horizontal = 12.dp).fillMaxWidth(0.42f).height(9.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color(0xFF454A53).copy(alpha = alpha))
+        )
+    }
+}
+
+private fun normalizeSearch(value: String): String =
+    java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase(java.util.Locale.ROOT)
 
 @Composable
 private fun HeroCatalogCard(

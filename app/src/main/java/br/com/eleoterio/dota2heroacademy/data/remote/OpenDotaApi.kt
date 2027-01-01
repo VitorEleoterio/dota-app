@@ -2,6 +2,7 @@ package br.com.eleoterio.dota2heroacademy.data.remote
 
 import retrofit2.http.GET
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface OpenDotaApi {
     @GET("heroes")
@@ -30,4 +31,10 @@ interface OpenDotaApi {
 
     @GET("heroes/{heroId}/matchups")
     suspend fun matchups(@Path("heroId") heroId: Int): List<HeroMatchupDto>
+
+    @GET("https://www.dota2.com/datafeed/herodata")
+    suspend fun localizedHero(
+        @Query("language") language: String = "brazilian",
+        @Query("hero_id") heroId: Int
+    ): ValveHeroDataResponse
 }

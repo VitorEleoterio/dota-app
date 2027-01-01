@@ -47,6 +47,51 @@ data class HeroTalent(
     val imageUrl: String
 )
 
+data class LocalizedHeroContent(
+    val heroId: Int,
+    val lore: String,
+    val abilities: Map<String, LocalizedAbilityContent>,
+    val talents: Map<String, String>,
+    val sourceUrl: String
+)
+
+data class LocalizedAbilityContent(
+    val name: String,
+    val description: String,
+    val levelValues: List<String>
+)
+
+data class DraftHeroData(
+    val heroId: Int? = null,
+    val itemIds: List<Int?> = List(6) { null },
+    val neutralItemId: Int? = null,
+    val level: Int = 1
+)
+
+data class SavedTeamDraft(
+    val id: String,
+    val name: String,
+    val teamA: List<DraftHeroData>,
+    val teamB: List<DraftHeroData>,
+    val savedAtMillis: Long
+)
+
+data class AnalysisRecord(
+    val id: String,
+    val teamAIds: List<Int>,
+    val teamBIds: List<Int>,
+    val createdAtMillis: Long
+)
+
+data class UserProfileData(
+    val displayName: String = "",
+    val favoriteHeroId: Int? = null,
+    val favoriteHeroIds: List<Int> = emptyList(),
+    val savedTeams: List<SavedTeamDraft> = emptyList(),
+    val analysisHistory: List<AnalysisRecord> = emptyList(),
+    val reducedMotion: Boolean = false
+)
+
 data class DotaItem(
     val id: Int,
     val key: String,

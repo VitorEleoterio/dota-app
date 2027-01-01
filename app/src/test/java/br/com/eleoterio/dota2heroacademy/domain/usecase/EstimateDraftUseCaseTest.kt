@@ -56,8 +56,61 @@ class EstimateDraftUseCaseTest {
         assertTrue(result.itemDelta > 0)
     }
 
+    @Test
+    fun levelGrowthUpdatesTheEstimateAndIsClampedToTheGameRange() {
+        val growingHeroes = heroes.mapValues { (_, hero) ->
+            hero.copy(strengthGain = 2f, agilityGain = 2f, intelligenceGain = 2f)
+        }
+        val levelOne = estimateDraft(
+            listOf(selection(1)),
+            listOf(selection(2)),
+            growingHeroes,
+            emptyMap(),
+            emptyMap()
+        )
+        val levelThirty = estimateDraft(
+            listOf(selection(1, level = 30)),
+            listOf(selection(2)),
+            growingHeroes,
+            emptyMap(),
+            emptyMap()
+        )
+        val overLevelCap = estimateDraft(
+            listOf(selection(1, level = 99)),
+            listOf(selection(2)),
+            growingHeroes,
+            emptyMap(),
+            emptyMap()
+        )
+
+        assertTrue(levelThirty.teamA > levelOne.teamA)
+        assertEquals(levelThirty.teamA, overLevelCap.teamA)
+    }
+
+    @Test
+    fun itemSuggestionsCompareRealDraftEstimateAndIncludePortugueseReason() {
+        val item = DotaItem(10, "sword", "Lâmina", "", 1000, null, mapOf("bonus_damage" to 50f))
+        val useCase = SuggestCounterItemsUseCase()
+        val suggestions = useCase(
+            targetSlot = 0,
+            teamA = listOf(selection(1)),
+            teamB = listOf(selection(2)),
+            heroes = heroes,
+            items = mapOf(item.id to item),
+            matchups = mapOf(1 to listOf(HeroMatchup(heroId = 2, games = 200, wins = 120)))
+        )
+
+        assertEquals(item.id, suggestions.single().item.id)
+        assertTrue(suggestions.single().probabilityGain > 0)
+        assertTrue(suggestions.single().explanation.contains("dano"))
+        assertTrue(suggestions.single().explanation.contains("p.p."))
+    }
+
     private fun selection(heroId: Int, itemIds: List<Int?> = emptyList()) =
         DraftSelection(heroId, itemIds, neutralItemId = null)
+
+    private fun selection(heroId: Int, itemIds: List<Int?> = emptyList(), level: Int) =
+        DraftSelection(heroId, itemIds, neutralItemId = null, level = level)
 
     private fun hero(id: Int, roles: List<String>) = HeroProfile(
         id = id,

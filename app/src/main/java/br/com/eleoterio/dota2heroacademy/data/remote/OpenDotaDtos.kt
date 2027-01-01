@@ -92,3 +92,38 @@ data class HeroMatchupDto(
     @SerializedName("games_played") val games: Int,
     val wins: Int
 )
+
+data class ValveHeroDataResponse(
+    val result: ValveHeroResultDto?
+)
+
+data class ValveHeroResultDto(
+    val data: ValveHeroDataContainerDto?
+)
+
+data class ValveHeroDataContainerDto(
+    val heroes: List<ValveHeroDto>?
+)
+
+data class ValveHeroDto(
+    val id: Int,
+    @SerializedName("bio_loc") val localizedLore: String?,
+    val abilities: List<ValveAbilityDto>?,
+    val talents: List<ValveAbilityDto>?
+)
+
+data class ValveAbilityDto(
+    val name: String?,
+    @SerializedName("name_loc") val localizedName: String?,
+    @SerializedName("desc_loc") val localizedDescription: String?,
+    @SerializedName("max_level") val maxLevel: Int?,
+    @SerializedName("mana_costs") val manaCosts: List<Int>?,
+    val cooldowns: List<Float>?,
+    @SerializedName("special_values") val specialValues: List<ValveSpecialValueDto>?
+)
+
+data class ValveSpecialValueDto(
+    val name: String?,
+    @SerializedName("heading_loc") val heading: String?,
+    @SerializedName("values_float") val values: List<Float>?
+)
