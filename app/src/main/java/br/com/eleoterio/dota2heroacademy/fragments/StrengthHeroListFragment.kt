@@ -10,8 +10,6 @@ import androidx.recyclerview.widget.RecyclerView
 import br.com.eleoterio.dota2heroacademy.R
 import br.com.eleoterio.dota2heroacademy.heros.Hero
 import br.com.eleoterio.dota2heroacademy.heros.HeroList
-import kotlinx.android.synthetic.*
-
 class StrengthHeroListFragment: Fragment() {
     override fun onCreateView(
         inflater: LayoutInflater,
