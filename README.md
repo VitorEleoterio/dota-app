@@ -17,12 +17,22 @@
 ## 🎬 O app em ação
 
 <p align="center">
-  <img src="docs/gifs/navegacao.gif" width="270" alt="Navegação: início, catálogo, detalhe e história" />
-  <img src="docs/gifs/montador-analise.gif" width="270" alt="Montador de times e análise" />
-  <img src="docs/gifs/meta-perfil.gif" width="270" alt="Meta profissional e perfil" />
+  <img src="docs/gifs/navegacao.gif" width="300" alt="Navegação: início, catálogo, detalhe e história" />
 </p>
 
-<p align="center"><i>Navegação pelas telas · Montador 5v5 e análise · Meta profissional e perfil</i></p>
+<p align="center"><i>Navegação pelas telas: início, catálogo, detalhe e história</i></p>
+
+<p align="center">
+  <img src="docs/gifs/montador-analise.gif" width="300" alt="Montador de times e análise" />
+</p>
+
+<p align="center"><i>Montador de times 5v5 e análise de probabilidade</i></p>
+
+<p align="center">
+  <img src="docs/gifs/meta-perfil.gif" width="300" alt="Meta profissional e perfil" />
+</p>
+
+<p align="center"><i>Meta profissional e perfil com favoritos</i></p>
 
 ## 📖 Sobre o projeto
 
