@@ -59,6 +59,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import br.com.eleoterio.dota2heroacademy.domain.model.HeroProfile
 import br.com.eleoterio.dota2heroacademy.R
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaCrimson
 import br.com.eleoterio.dota2heroacademy.ui.theme.DotaCrimsonGlow
@@ -74,18 +76,26 @@ private enum class StatIconType { TROPHY, TARGET, CHART }
 
 private data class MetaHero(
     val rank: Int, val name: String, val attribute: String,
-    val percent: String, val picksBans: String, val imageRes: Int, val accent: Color
+    val percent: String, val picksBans: String, val imageRes: Int, val accent: Color,
+    val imageUrl: String? = null
 )
 
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
+fun HomeScreen(
+    modifier: Modifier = Modifier,
+    onOpenHeroes: () -> Unit = {},
+    onOpenMeta: () -> Unit = {},
+    onOpenHero: (String) -> Unit = {},
+    onNavigateTab: (Int) -> Unit = {},
+    heroes: List<HeroProfile> = emptyList()
+) {
     val backgroundBrush = Brush.verticalGradient(
         colors = listOf(DotaCrimsonGlow, MaterialTheme.colorScheme.background, DotaDeepNight)
     )
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = { DotaBottomNavigationBar() }
+        bottomBar = { DotaBottomNavigationBar(onNavigateTab) }
     ) { innerPadding ->
         Box(Modifier.fillMaxSize().background(backgroundBrush).padding(innerPadding)) {
             Image(
@@ -119,7 +129,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.width(42.dp).height(3.dp).background(DotaGold, RoundedCornerShape(2.dp)))
                 Spacer(Modifier.height(8.dp))
-                FeaturedGuideCard()
+                FeaturedGuideCard(onOpenHeroes = onOpenHeroes)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -130,27 +140,56 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.width(34.dp).height(3.dp).background(DotaCrimson, RoundedCornerShape(2.dp)))
                     Spacer(Modifier.weight(1f))
-                    Text("Ver tudo  ›", style = MaterialTheme.typography.labelLarge, color = DotaGold)
+                    Text("Ver tudo  ›", style = MaterialTheme.typography.labelLarge, color = DotaGold, modifier = Modifier.clickable(onClick = onOpenMeta))
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Heróis mais escolhidos no profissional",
+                    if (heroes.isEmpty()) {
+                        "Dados demonstrativos • valores não conectados ao OpenDota"
+                    } else {
+                        "Win rate público • picks e bans profissionais"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = DotaTextSecondary
                 )
                 Spacer(Modifier.height(14.dp))
-                val heroes = listOf(
-                    MetaHero(1, "Invoker", "Inteligência", "78,4%", "Picks 128 • Bans 96", R.drawable.invoker_destaque, DotaGold),
+                val sampleHeroes = listOf(
+                    MetaHero(1, "Invoker", "Inteligência", "78,4%", "Picks 128 • Bans 96", R.drawable.invoker_oficial, DotaGold),
                     MetaHero(2, "Axe", "Força", "72,1%", "Picks 112 • Bans 74", R.drawable.axe_oficial, Color(0xFFB5B9C0)),
                     MetaHero(3, "Crystal Maiden", "Inteligência", "68,9%", "Picks 98 • Bans 61", R.drawable.crystal_maiden_oficial, Color(0xFFCD7F32)),
                     MetaHero(4, "Pudge", "Força", "65,3%", "Picks 91 • Bans 88", R.drawable.pudge_oficial, DotaTextSecondary)
                 )
-                heroes.forEach { hero ->
-                    MetaHeroRow(hero)
+                val featuredHeroes = if (heroes.isEmpty()) {
+                    sampleHeroes
+                } else {
+                    heroes.sortedByDescending { it.professionalPicks + it.professionalBans }
+                        .take(4)
+                        .mapIndexed { index, hero ->
+                            val attr = when (hero.primaryAttribute) {
+                                "str" -> "Força"
+                                "agi" -> "Agilidade"
+                                "int" -> "Inteligência"
+                                else -> "Universal"
+                            }
+                            val sample = sampleHeroes.firstOrNull { it.name.equals(hero.name, true) }
+                            MetaHero(
+                                rank = index + 1,
+                                name = hero.name,
+                                attribute = attr,
+                                percent = String.format(java.util.Locale.ROOT, "%.1f%%", hero.publicWinRate * 100f),
+                                picksBans = "Picks ${hero.professionalPicks} • Bans ${hero.professionalBans}",
+                                imageRes = sample?.imageRes ?: R.drawable.invoker_oficial,
+                                accent = sample?.accent ?: DotaGold,
+                                imageUrl = hero.imageUrl
+                            )
+                        }
+                }
+                featuredHeroes.forEach { hero ->
+                    MetaHeroRow(hero, onClick = { onOpenHero(hero.name) })
                     Spacer(Modifier.height(10.dp))
                 }
                 Spacer(Modifier.height(6.dp))
-                StatsFooter()
+                StatsFooter(heroes.size, heroes.isNotEmpty())
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -197,7 +236,7 @@ private fun TopBar() {
         }
         Spacer(Modifier.width(10.dp))
         Image(
-            painter = painterResource(id = R.drawable.invoker_destaque),
+            painter = painterResource(id = R.drawable.invoker_oficial),
             contentDescription = "Perfil",
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(40.dp).clip(CircleShape)
@@ -207,7 +246,7 @@ private fun TopBar() {
 }
 
 @Composable
-private fun FeaturedGuideCard() {
+private fun FeaturedGuideCard(onOpenHeroes: () -> Unit = {}) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -253,7 +292,7 @@ private fun FeaturedGuideCard() {
                     Modifier.height(44.dp).clip(RoundedCornerShape(11.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFF8E1614), Color(0xFFB81E1E), Color(0xFFD92B24), Color(0xFFA31610))))
                         .border(1.dp, DotaGold.copy(alpha = 0.55f), RoundedCornerShape(11.dp))
-                        .clickable { }
+                        .clickable(onClick = onOpenHeroes)
                         .padding(horizontal = 22.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -283,9 +322,9 @@ private fun FeaturedGuideCard() {
 }
 
 @Composable
-private fun MetaHeroRow(hero: MetaHero) {
+private fun MetaHeroRow(hero: MetaHero, onClick: () -> Unit = {}) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         border = BorderStroke(1.dp, hero.accent.copy(alpha = 0.65f))
@@ -304,13 +343,22 @@ private fun MetaHeroRow(hero: MetaHero) {
                 color = hero.accent,
                 modifier = Modifier.width(28.dp)
             )
-            Image(
-                painter = painterResource(id = hero.imageRes),
-                contentDescription = hero.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(48.dp).clip(CircleShape)
-                    .border(1.5.dp, hero.accent, CircleShape)
-            )
+            if (!hero.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = hero.imageUrl,
+                    contentDescription = hero.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(48.dp).clip(CircleShape).border(1.5.dp, hero.accent, CircleShape)
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = hero.imageRes),
+                    contentDescription = hero.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(48.dp).clip(CircleShape)
+                        .border(1.5.dp, hero.accent, CircleShape)
+                )
+            }
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -348,11 +396,26 @@ private fun MetaHeroRow(hero: MetaHero) {
 }
 
 @Composable
-private fun StatsFooter() {
+private fun StatsFooter(heroCount: Int, hasLiveData: Boolean) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatBox(StatIconType.TROPHY, "2.847", "Partidas analisadas", Modifier.weight(1f))
-        StatBox(StatIconType.TARGET, "128", "Heróis no meta", Modifier.weight(1f))
-        StatBox(StatIconType.CHART, "TI 2024", "Dados profissionais", Modifier.weight(1f))
+        StatBox(
+            StatIconType.TROPHY,
+            if (hasLiveData) "API" else "—",
+            if (hasLiveData) "Fonte OpenDota" else "Dados ilustrativos",
+            Modifier.weight(1f)
+        )
+        StatBox(
+            StatIconType.TARGET,
+            if (hasLiveData) heroCount.toString() else "—",
+            if (hasLiveData) "Heróis carregados" else "Heróis disponíveis",
+            Modifier.weight(1f)
+        )
+        StatBox(
+            StatIconType.CHART,
+            if (hasLiveData) "Atual" else "—",
+            if (hasLiveData) "Contagens API" else "Dados profissionais",
+            Modifier.weight(1f)
+        )
     }
 }
 
@@ -381,7 +444,7 @@ private fun StatBox(icon: StatIconType, value: String, label: String, modifier: 
 }
 
 @Composable
-private fun DotaBottomNavigationBar() {
+private fun DotaBottomNavigationBar(onNavigateTab: (Int) -> Unit = {}) {
     Column {
         HorizontalDivider(thickness = 1.dp, color = DotaCrimson.copy(alpha = 0.35f))
         Row(
@@ -397,8 +460,8 @@ private fun DotaBottomNavigationBar() {
                 Triple("Times", NavIconType.TEAMS, false),
                 Triple("Perfil", NavIconType.PROFILE, false)
             )
-            items.forEach { (label, iconType, isSelected) ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp)) {
+            items.forEachIndexed { idx, (label, iconType, isSelected) ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp).clickable { onNavigateTab(idx) }) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(52.dp, 34.dp)) {
                         if (isSelected) {
                             Box(
