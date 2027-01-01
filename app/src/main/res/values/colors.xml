@@ -14,6 +14,7 @@
     <color name="circleColor">#25F6F6F6</color>
 
     <!-- Tokens do tema Crimson (sincronizados com ui/theme/Color.kt) -->
+    <color name="splashBackground">#090A0C</color>
     <color name="crimsonBackground">#0E1013</color>
     <color name="crimsonSurface">#171A1F</color>
     <color name="crimsonAccent">#C1261B</color>
